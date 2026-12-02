@@ -12,7 +12,8 @@ def describe(state: State) -> str:
 
 
 def diff(before: State, after: State) -> str:
-    changed = ["%s: %s -> %s" % (k, before[k], after[k]) for k in sorted(after) if before.get(k) != after[k]]
+    changed = ["%s: %s -> %s" % (k, before.get(k, "(unset)"), after.get(k, "(unset)"))
+               for k in sorted(set(before) | set(after)) if before.get(k) != after.get(k)]
     return ", ".join(changed) if changed else "(no visible change)"
 
 

@@ -21,21 +21,19 @@ def render(result: Result, full_limit: int = FULL_GRAPH_LIMIT) -> str:
     label = model.label or describe
     bad: Set[int] = {i for f in result.findings for i in f.entries}
     on_path: Set[int] = set()
-    path_edges: Set[Tuple[int, int]] = set()
     for f in result.findings:
         for src, _a, _l, dst in f.trace:
             on_path.update((src, dst))
-            path_edges.add((src, dst))
     if len(g.states) <= full_limit:
         keep = set(range(len(g.states)))
     else:
-        keep = on_path | set(range(len(model.initial_states())))
+        keep = on_path | set(g.initial)
 
     names: Dict[int, str] = {i: "s%d" % n for n, i in enumerate(sorted(keep))}
     out: List[str] = ["stateDiagram-v2", "    direction LR"]
     for i in sorted(keep):
         out.append('    state "%s" as %s' % (_clean(label(g.states[i])), names[i]))
-    for i in range(len(model.initial_states())):
+    for i in g.initial:
         out.append("    [*] --> %s" % names[i])
     arrows: Dict[Tuple[int, int], List[str]] = {}
     for src, action, outcome, dst in g.edges:

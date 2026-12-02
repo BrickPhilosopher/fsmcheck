@@ -11,7 +11,7 @@ Edge = Tuple[int, str, str, int]  # source index, action name, outcome label, ta
 
 
 def freeze(state: State) -> tuple:
-    return tuple(sorted(state.items()))
+    return tuple((k, type(v).__name__, v) for k, v in sorted(state.items()))
 
 
 @dataclass
@@ -20,6 +20,9 @@ class Graph:
     parent: Dict[int, Optional[Tuple[int, str, str]]] = field(default_factory=dict)
     edges: List[Edge] = field(default_factory=list)
     complete: bool = True
+    initial: List[int] = field(default_factory=list)
+    # States with at least one successor that was not explored because --max-states was hit.
+    frontier: Set[int] = field(default_factory=set)
 
     def path_to(self, index: int) -> List[Edge]:
         """The shortest path from an initial state to ``index`` (BFS guarantees it is shortest)."""
@@ -43,6 +46,8 @@ def explore(model: Model, max_states: int = 200_000) -> Graph:
             g.states.append(s)
             g.parent[seen[key]] = None
             queue.append(seen[key])
+        if seen[key] not in g.initial:
+            g.initial.append(seen[key])
     while queue:
         i = queue.popleft()
         for action in model.actions:
@@ -52,6 +57,7 @@ def explore(model: Model, max_states: int = 200_000) -> Graph:
                 if j is None:
                     if len(g.states) >= max_states:
                         g.complete = False
+                        g.frontier.add(i)
                         continue
                     j = seen[key] = len(g.states)
                     g.states.append(dict(nxt))
@@ -112,10 +118,12 @@ def check(model: Model, max_states: int = 200_000) -> Result:
     g = explore(model, max_states)
     findings: List[Finding] = []
 
+    initial = set(g.initial)
+
     def add(name: str, kind: str, text: str, violating: List[int]) -> None:
         bad = violating[0] if violating else None  # BFS numbering: the lowest index is the closest to the start
         bad_set = set(violating)
-        entries = [i for i in violating if i < len(model.initial_states())
+        entries = [i for i in violating if i in initial
                    or any(dst == i and src not in bad_set for src, _a, _l, dst in g.edges)]
         findings.append(Finding(name, kind, text, bad, g.path_to(bad) if bad is not None else [],
                                 violating, entries))
@@ -124,9 +132,12 @@ def check(model: Model, max_states: int = 200_000) -> Result:
         add(rule.name, "rule", rule.text, [i for i, s in enumerate(g.states) if not rule.holds(s)])
     for goal in model.goals:
         good = _can_reach(g.edges, {i for i, s in enumerate(g.states) if goal.reached(s)})
-        add(goal.name, "goal", goal.text, [i for i, s in enumerate(g.states) if goal.applies(s) and i not in good])
+        # On a truncated graph a state that can reach the frontier may still reach the goal beyond it.
+        unknown = _can_reach(g.edges, g.frontier) if g.frontier else set()
+        add(goal.name, "goal", goal.text,
+            [i for i, s in enumerate(g.states) if goal.applies(s) and i not in good and i not in unknown])
     if model.final is not None:
         has_move = {src for src, _a, _l, dst in g.edges if src != dst}
         add("no_deadlock", "deadlock", "every state with no way forward is an intended end state",
-            [i for i, s in enumerate(g.states) if i not in has_move and not model.final(s)])
+            [i for i, s in enumerate(g.states) if i not in has_move and i not in g.frontier and not model.final(s)])
     return Result(model, g, findings)

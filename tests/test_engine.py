@@ -67,3 +67,43 @@ def test_large_graphs_are_cut_to_the_counterexample():
     full = render(check(counter(20)), full_limit=100)
     cut = render(check(counter(20)), full_limit=5)
     assert full.count("state \"") == 21 and cut.count("state \"") == 4
+
+
+def test_truncated_search_is_inconclusive_not_a_false_deadlock():
+    m = Model("long counter", {"n": 0}, [Action("inc", lambda s: [("inc", update(s, n=s["n"] + 1))] if s["n"] < 20 else [])],
+              [Rule("bounded", "n <= 20", lambda s: s["n"] <= 20)],
+              goals=[Goal("finish", "can reach n=20", lambda s: True, lambda s: s["n"] == 20)],
+              final=lambda s: s["n"] == 20)
+    assert check(m, max_states=100).ok
+    r = check(m, max_states=5)
+    assert not r.complete and r.ok, [f.name for f in r.findings if not f.ok]
+
+
+def test_truncated_search_still_reports_real_rule_violations():
+    r = check(counter(20), max_states=5)
+    assert not r.complete and [f.name for f in r.findings if not f.ok] == ["small"]
+
+
+def test_cli_exit_code_for_truncated_valid_model_is_2(tmp_path):
+    from fsmcheck.cli import main
+    f = tmp_path / "m.py"
+    f.write_text("from fsmcheck import *\n"
+                 "MODEL = Model('c', {'n': 0}, [Action('inc', lambda s: [('inc', update(s, n=s['n']+1))] if s['n'] < 20 else [])],"
+                 " [Rule('ok', 'always', lambda s: True)], final=lambda s: s['n'] == 20)\n")
+    assert main(["check", str(f), "--max-states", "5", "--no-chart"]) == 2
+    assert main(["check", str(f), "--no-chart"]) == 0
+
+
+def test_duplicate_initial_states_render():
+    m = Model("dup", [{"n": 0}, {"n": 0}], [], [])
+    assert "[*] --> s0" in render(check(m))
+
+
+def test_diff_handles_added_key():
+    from fsmcheck.report import diff
+    assert "b: (unset) -> 2" in diff({"a": 1}, {"a": 1, "b": 2})
+
+
+def test_bool_and_int_states_are_distinct():
+    m = Model("types", [{"x": False}, {"x": 0}], [], [])
+    assert len(check(m).graph.states) == 2

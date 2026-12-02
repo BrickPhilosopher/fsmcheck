@@ -8,7 +8,7 @@ Inspired by the formal-verification skill in [cursor/plugins](https://github.com
 ## 30-second quickstart
 
 ```bash
-git clone <this repo> && cd fsmcheck
+git clone https://github.com/BrickPhilosopher/fsmcheck.git && cd fsmcheck
 python3 -m fsmcheck check examples/email_retry.py     # no install needed
 pip install .                                         # optional: gives you the `fsmcheck` command
 fsmcheck check examples/email_retry.py --mermaid charts.md
@@ -69,7 +69,6 @@ result: PASS
 The chart for the broken variant (`--mermaid` writes it to a file, and it is also printed unless you pass `--no-chart`). Red states are where a rule first breaks, blue outlines mark the shortest counterexample:
 
 ```mermaid
-```mermaid
 stateDiagram-v2
     direction LR
     state "idle, try 0, delivered 0" as s0
@@ -119,7 +118,6 @@ stateDiagram-v2
     classDef trail stroke:#1976d2,stroke-width:3px
     class s4,s5,s11,s12 bad
     class s0,s2 trail
-```
 ```
 
 Exit codes: `0` every check passed, `1` a check failed, `2` usage or model error, or exploration stopped at `--max-states` (an incomplete search never reports a clean pass).
