@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "fsmcheck"
+version = "0.1.0"
+description = "A tiny explicit-state model checker for everyday workflows: retries, queues, locks and approval gates."
+readme = "README.md"
+requires-python = ">=3.9"
+dependencies = []
+authors = [{ name = "BrickPhilosopher" }]
+keywords = ["model-checking", "state-machine", "formal-verification", "tla", "testing"]
+
+[project.optional-dependencies]
+test = ["pytest>=7"]
+
+[project.scripts]
+fsmcheck = "fsmcheck.cli:main"
+
+[tool.setuptools]
+packages = ["fsmcheck"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
